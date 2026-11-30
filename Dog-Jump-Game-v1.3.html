@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Jumping Dog</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- PixiJS for Hardware-Accelerated WebGL Rendering -->
@@ -19,7 +20,7 @@
             align-items: center;
             min-height: 100vh;
             overflow: hidden;
-            touch-action: none; /* Prevent pull-to-refresh and scrolling on mobile */
+            touch-action: none;
             user-select: none;
             -webkit-user-select: none;
         }
@@ -57,16 +58,25 @@
     <!-- Main Game Canvas -->
     <canvas id="gameCanvas" width="360" height="640"></canvas>
 
-    <!-- Top Action Buttons (Options & Mute) -->
+    <!-- Top Action Buttons (Options, Records, Mute) -->
     <button id="options-btn" class="absolute top-4 left-4 text-2xl drop-shadow-md cursor-pointer hover:scale-110 active:scale-95 transition-transform z-50 bg-white/60 backdrop-blur-sm rounded-full w-12 h-12 flex items-center justify-center border border-white/70 shadow-lg" aria-label="Options">
         ⚙️
+    </button>
+    <button id="records-btn" class="absolute top-4 left-1/2 -translate-x-1/2 text-base game-font text-amber-800 drop-shadow-md cursor-pointer hover:scale-105 active:scale-95 transition-transform z-50 bg-white/65 backdrop-blur-sm rounded-full px-4 h-12 flex items-center justify-center gap-1.5 border border-white/70 shadow-lg" aria-label="Records and Sync">
+        <span>🏆</span>
+        <span id="top-best-badge">0</span>
     </button>
     <button id="mute-btn" class="absolute top-4 right-4 text-2xl drop-shadow-md cursor-pointer hover:scale-110 active:scale-95 transition-transform z-50 bg-white/60 backdrop-blur-sm rounded-full w-12 h-12 flex items-center justify-center border border-white/70 shadow-lg" aria-label="Toggle Sound">
         🔊
     </button>
 
+    <!-- Toast Notification Banner -->
+    <div id="toast-banner" class="hidden absolute bottom-24 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl border border-white/20 whitespace-nowrap max-w-[90%] truncate pointer-events-none transition-opacity duration-300">
+        Synced!
+    </div>
+
     <!-- Score & Level HUD -->
-    <div id="hud" class="absolute top-18 mt-2 left-4 right-4 flex justify-between hidden pointer-events-none z-30" style="top: 4.5rem;">
+    <div id="hud" class="absolute left-4 right-4 flex justify-between hidden pointer-events-none z-30" style="top: 4.5rem;">
         <div class="game-font text-2xl text-blue-900 drop-shadow-[0_2px_2px_rgba(255,255,255,0.9)]">
             Score: <span id="hud-score">0</span>
         </div>
@@ -79,12 +89,26 @@
     <div id="ui-layer" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-40 p-4">
 
         <!-- Start Screen -->
-        <div id="start-screen" class="w-full max-w-xs text-center pointer-events-auto transition-opacity duration-300 bg-white/45 p-6 rounded-3xl backdrop-blur-md border border-white/60 shadow-xl">
+        <div id="start-screen" class="w-full max-w-xs text-center pointer-events-auto transition-opacity duration-300 bg-white/45 p-5 rounded-3xl backdrop-blur-md border border-white/60 shadow-xl">
             <h1 class="text-4xl game-font text-blue-800 drop-shadow-sm mb-1">Jumping Dog</h1>
-            <p class="text-gray-800 font-bold mb-4 text-sm">Bounce higher &amp; unlock new levels!</p>
+            <p class="text-gray-800 font-bold mb-3 text-sm">Bounce higher &amp; unlock new levels!</p>
+
+            <!-- Player Profile & Facebook Login Bar -->
+            <div class="mb-3 bg-white/65 p-2.5 rounded-2xl border border-white/70 shadow-sm flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0 text-left">
+                    <div id="fb-avatar" class="w-8 h-8 rounded-full bg-blue-100 border border-blue-300 flex items-center justify-center text-sm shrink-0 overflow-hidden">🐶</div>
+                    <div class="min-w-0">
+                        <p id="player-name-label" class="text-xs font-bold text-gray-800 truncate">Guest Player</p>
+                        <p id="sync-status-label" class="text-[10px] font-semibold text-gray-500 truncate">Firebase sync ready</p>
+                    </div>
+                </div>
+                <button id="fb-login-btn" class="shrink-0 bg-[#1877F2] hover:bg-[#166fe5] text-white text-xs font-bold py-1.5 px-3 rounded-full shadow active:scale-95 transition cursor-pointer">
+                    f Login
+                </button>
+            </div>
 
             <!-- Control Style Selection -->
-            <div class="mb-4 bg-white/60 p-3 rounded-2xl border border-white/60 shadow-sm">
+            <div class="mb-3 bg-white/60 p-3 rounded-2xl border border-white/60 shadow-sm">
                 <p class="text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Mobile Controls</p>
                 <div class="flex justify-around gap-2 text-sm font-semibold text-blue-900">
                     <label class="flex items-center gap-1 cursor-pointer">
@@ -103,7 +127,7 @@
             </div>
 
             <!-- Tile Legend -->
-            <div class="grid grid-cols-2 gap-2 text-xs font-bold text-gray-700 mb-5 bg-white/50 p-2.5 rounded-xl">
+            <div class="grid grid-cols-2 gap-1.5 text-xs font-bold text-gray-700 mb-4 bg-white/50 p-2.5 rounded-xl">
                 <div class="flex items-center"><span class="w-3.5 h-3.5 bg-green-500 rounded-sm mr-1.5 inline-block"></span>Normal</div>
                 <div class="flex items-center"><span class="w-3.5 h-3.5 bg-orange-400 rounded-sm mr-1.5 inline-block"></span>Power Jump</div>
                 <div class="flex items-center"><span class="w-3.5 h-3.5 bg-blue-400 rounded-sm mr-1.5 inline-block"></span>Moving</div>
@@ -113,6 +137,10 @@
 
             <button id="start-btn" class="w-full game-font text-2xl bg-blue-500 hover:bg-blue-600 text-white py-3 px-8 rounded-full shadow-lg transform transition hover:scale-105 active:scale-95 border-b-4 border-blue-700 cursor-pointer">
                 PLAY NOW
+            </button>
+
+            <button id="start-policy-btn" class="mt-3 text-[11px] font-semibold text-blue-900/80 hover:text-blue-900 underline cursor-pointer">
+                🔒 Privacy Policy &amp; Data Security
             </button>
         </div>
 
@@ -128,12 +156,81 @@
                 <button id="restart-btn" class="game-font text-xl bg-green-500 hover:bg-green-600 text-white py-2.5 px-6 rounded-full shadow-lg transform transition hover:scale-105 active:scale-95 border-b-4 border-green-700 cursor-pointer">
                     RESTART GAME
                 </button>
+                <div class="grid grid-cols-2 gap-2 mt-1">
+                    <button id="fb-share-btn" class="game-font text-sm bg-[#1877F2] hover:bg-[#166fe5] text-white py-2 px-3 rounded-full shadow-md transform transition hover:scale-105 active:scale-95 border-b-4 border-blue-800 cursor-pointer">
+                        f SHARE
+                    </button>
+                    <button id="gameover-records-btn" class="game-font text-sm bg-amber-500 hover:bg-amber-600 text-white py-2 px-3 rounded-full shadow-md transform transition hover:scale-105 active:scale-95 border-b-4 border-amber-700 cursor-pointer">
+                        🏆 RECORDS
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Past Best Records & Cloud Data Sync Modal -->
+        <div id="records-screen" class="hidden absolute inset-0 flex flex-col items-center justify-center pointer-events-auto bg-black/55 z-50 backdrop-blur-sm p-4">
+            <div class="bg-white/95 p-5 rounded-3xl border border-white/60 shadow-2xl w-full max-w-xs max-h-[85vh] overflow-y-auto">
+                <h2 class="text-2xl game-font text-amber-600 mb-1 text-center">🏆 Past Best Records</h2>
+                <p class="text-xs text-gray-500 text-center mb-3">All-Time Best: <span id="modal-all-time-best" class="font-bold text-blue-700">0</span> (Lv <span id="modal-best-level">1</span>)</p>
+
+                <!-- Records List -->
+                <div id="records-list" class="space-y-2 mb-4 max-h-44 overflow-y-auto pr-1"></div>
+
+                <!-- Data Sync Section -->
+                <div class="bg-blue-50/90 p-3 rounded-2xl border border-blue-200 mb-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-blue-900">☁️ Firebase Cloud Sync</span>
+                        <span id="modal-sync-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">Ready</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 mb-2">
+                        <button id="sync-now-btn" class="text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white py-1.5 px-2 rounded-xl shadow active:scale-95 transition cursor-pointer">
+                            Sync Cloud
+                        </button>
+                        <button id="copy-sync-code-btn" class="text-xs font-bold bg-slate-700 hover:bg-slate-800 text-white py-1.5 px-2 rounded-xl shadow active:scale-95 transition cursor-pointer">
+                            Copy Backup
+                        </button>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input id="import-sync-input" type="text" maxlength="4096" placeholder="Paste sync code..." class="w-full text-xs px-2.5 py-1.5 rounded-xl border border-blue-200 bg-white text-gray-800">
+                        <button id="import-sync-btn" class="shrink-0 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-xl shadow active:scale-95 transition cursor-pointer">
+                            Load
+                        </button>
+                    </div>
+                </div>
+
+                <button id="close-records-btn" class="w-full game-font text-xl bg-blue-500 hover:bg-blue-600 text-white py-2 rounded-full shadow-lg transform transition hover:scale-105 active:scale-95 border-b-4 border-blue-700 cursor-pointer">
+                    CLOSE
+                </button>
+            </div>
+        </div>
+
+        <!-- Privacy Policy, Security & Data Deletion Modal -->
+        <div id="policy-screen" class="hidden absolute inset-0 flex flex-col items-center justify-center pointer-events-auto bg-black/60 z-50 backdrop-blur-sm p-4">
+            <div class="bg-white/95 p-5 rounded-3xl border border-white/60 shadow-2xl w-full max-w-xs max-h-[85vh] overflow-y-auto text-left">
+                <h2 class="text-xl game-font text-blue-800 mb-2 text-center">🔒 Privacy &amp; Security</h2>
+                <div class="text-xs text-gray-700 space-y-2.5 mb-4 leading-relaxed">
+                    <p><strong>1. Data We Collect:</strong> We store only your game high scores, top 5 run records, level checkpoints, and control preferences. If you choose Facebook Login, we use your public profile name, avatar, and user ID solely to sync your game progress across devices.</p>
+                    <p><strong>2. Security &amp; Encryption:</strong> All cloud sync requests to Firebase Realtime Database and Facebook OAuth are transmitted exclusively over encrypted HTTPS/TLS connections. We do not sell, rent, or share personal data with third-party advertisers.</p>
+                    <p><strong>3. Children's Privacy:</strong> Jumping Dog is designed for general audiences and does not knowingly collect sensitive personal information.</p>
+                    <p><strong>4. Your Rights &amp; Data Deletion:</strong> You may permanently delete your local and cloud game data at any time using the button below.</p>
+                </div>
+
+                <div class="bg-red-50 border border-red-200 rounded-2xl p-3 mb-4">
+                    <p class="text-[11px] font-bold text-red-800 mb-2">Danger Zone (GDPR / Meta / Play Store Compliance)</p>
+                    <button id="delete-data-btn" class="w-full text-xs font-bold bg-red-600 hover:bg-red-700 text-white py-2 px-3 rounded-xl shadow active:scale-95 transition cursor-pointer">
+                        🗑️ Delete All My Local &amp; Cloud Data
+                    </button>
+                </div>
+
+                <button id="close-policy-btn" class="w-full game-font text-lg bg-blue-500 hover:bg-blue-600 text-white py-2 rounded-full shadow-lg transform transition hover:scale-105 active:scale-95 border-b-4 border-blue-700 cursor-pointer">
+                    CLOSE
+                </button>
             </div>
         </div>
 
         <!-- Options / Settings Modal -->
         <div id="options-screen" class="hidden absolute inset-0 flex flex-col items-center justify-center pointer-events-auto bg-black/55 z-50 backdrop-blur-sm p-4">
-            <div class="bg-white/95 p-6 rounded-3xl border border-white/60 shadow-2xl w-full max-w-xs">
+            <div class="bg-white/95 p-6 rounded-3xl border border-white/60 shadow-2xl w-full max-w-xs max-h-[85vh] overflow-y-auto">
                 <h2 class="text-3xl game-font text-blue-800 mb-4 text-center">Settings</h2>
 
                 <!-- Mobile Controls Selector -->
@@ -174,13 +271,17 @@
                 </div>
 
                 <!-- Max Fall Speed Slider -->
-                <div class="mb-5">
+                <div class="mb-4">
                     <label class="text-gray-700 font-bold text-sm mb-1 flex justify-between">
                         <span>Max Fall Speed</span>
                         <span id="val-fall" class="text-blue-700">7.5</span>
                     </label>
                     <input type="range" id="slider-fall" min="3" max="20" step="0.5" value="7.5" class="w-full accent-blue-500">
                 </div>
+
+                <button id="options-policy-btn" class="w-full mb-3 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 py-2 rounded-xl cursor-pointer">
+                    🔒 Privacy Policy &amp; Data Deletion
+                </button>
 
                 <button id="close-options-btn" class="w-full game-font text-xl bg-blue-500 hover:bg-blue-600 text-white py-2.5 rounded-full shadow-lg transform transition hover:scale-105 active:scale-95 border-b-4 border-blue-700 cursor-pointer">
                     DONE
@@ -203,14 +304,21 @@
 <script>
 window.addEventListener('load', () => {
     // ==========================================
-    // 1. CONSTANTS & PHYSICS PARAMETERS
+    // 1. APP CONFIG, CONSTANTS & PHYSICS
     // ==========================================
+    const APP_CONFIG = {
+        FACEBOOK_APP_ID: '1518132310166821',
+        CLOUD_SYNC_ENDPOINT: 'https://dog-jump-game-default-rtdb.asia-southeast1.firebasedatabase.app',
+        GAME_SHARE_URL: window.location.href.startsWith('http') ? window.location.href : 'https://play.google.com/store'
+    };
+
+    const STORAGE_KEY = 'jumpingDogSaveData_v2';
     const CANVAS_WIDTH = 360;
     const CANVAS_HEIGHT = 640;
     const PLATFORM_WIDTH = 65;
     const PLATFORM_HEIGHT = 15;
 
-    // Adjustable physics variables (modified via Settings sliders)
+    // Adjustable physics variables
     let GRAVITY = 0.15;
     let JUMP_POWER = -8.5;
     let SUPER_JUMP_POWER = -12.8;
@@ -219,14 +327,21 @@ window.addEventListener('load', () => {
     let MAX_FALL_SPEED = 7.5;
 
     // Game State
-    let state = 'START'; // 'START' | 'PLAYING' | 'GAMEOVER'
+    let state = 'START';
     let isPaused = false;
     let score = 0;
     let highscore = parseInt(localStorage.getItem('jumpingDogHighscore') || '0', 10);
+    if (!Number.isFinite(highscore) || highscore < 0) highscore = 0;
+    let highestLevel = 1;
+    let pastRecords = [];
     let totalTilesGenerated = 0;
     let currentLevel = 1;
     let checkpoints = { 1: { score: 0 } };
-    let controlScheme = 'drag'; // 'drag' | 'swipe' | 'buttons'
+    let controlScheme = 'drag';
+    let playerProfile = { id: null, name: 'Guest Player', avatarUrl: null, provider: 'local' };
+    let fbSdkReady = false;
+    let toastTimeout = null;
+    let deleteConfirmArmed = false;
 
     // Entities
     let player = { x: CANVAS_WIDTH / 2 - 16, y: CANVAS_HEIGHT - 150, width: 32, height: 32, vx: 0, vy: 0, facingRight: true };
@@ -237,7 +352,6 @@ window.addEventListener('load', () => {
     // ==========================================
     // 2. PRE-RENDERED OFFSCREEN SPRITES
     // ==========================================
-    // Pre-rendering emojis and clouds once avoids expensive text/arc calls every frame
     const preRenderDog = document.createElement('canvas');
     preRenderDog.width = 44; preRenderDog.height = 44;
     const pCtxDog = preRenderDog.getContext('2d');
@@ -279,7 +393,6 @@ window.addEventListener('load', () => {
     let texRocket = null;
     let texCloud = null;
 
-    // Safely initialize PixiJS if available; otherwise fall back to fast Canvas 2D
     try {
         if (typeof window.PIXI !== 'undefined') {
             app = new PIXI.Application({
@@ -325,6 +438,7 @@ window.addEventListener('load', () => {
     const startScreen = document.getElementById('start-screen');
     const gameOverScreen = document.getElementById('game-over-screen');
     const optionsScreen = document.getElementById('options-screen');
+    const policyScreen = document.getElementById('policy-screen');
     const hud = document.getElementById('hud');
     const hudScore = document.getElementById('hud-score');
     const hudLevel = document.getElementById('hud-level');
@@ -337,6 +451,29 @@ window.addEventListener('load', () => {
     const muteBtn = document.getElementById('mute-btn');
     const optionsBtn = document.getElementById('options-btn');
     const closeOptionsBtn = document.getElementById('close-options-btn');
+    const recordsBtn = document.getElementById('records-btn');
+    const topBestBadge = document.getElementById('top-best-badge');
+    const recordsScreen = document.getElementById('records-screen');
+    const closeRecordsBtn = document.getElementById('close-records-btn');
+    const gameoverRecordsBtn = document.getElementById('gameover-records-btn');
+    const recordsList = document.getElementById('records-list');
+    const modalAllTimeBest = document.getElementById('modal-all-time-best');
+    const modalBestLevel = document.getElementById('modal-best-level');
+    const modalSyncBadge = document.getElementById('modal-sync-badge');
+    const syncNowBtn = document.getElementById('sync-now-btn');
+    const copySyncCodeBtn = document.getElementById('copy-sync-code-btn');
+    const importSyncInput = document.getElementById('import-sync-input');
+    const importSyncBtn = document.getElementById('import-sync-btn');
+    const fbLoginBtn = document.getElementById('fb-login-btn');
+    const fbShareBtn = document.getElementById('fb-share-btn');
+    const fbAvatar = document.getElementById('fb-avatar');
+    const playerNameLabel = document.getElementById('player-name-label');
+    const syncStatusLabel = document.getElementById('sync-status-label');
+    const toastBanner = document.getElementById('toast-banner');
+    const startPolicyBtn = document.getElementById('start-policy-btn');
+    const optionsPolicyBtn = document.getElementById('options-policy-btn');
+    const closePolicyBtn = document.getElementById('close-policy-btn');
+    const deleteDataBtn = document.getElementById('delete-data-btn');
     const mobileControls = document.getElementById('mobile-controls');
     const btnLeft = document.getElementById('btn-left');
     const btnRight = document.getElementById('btn-right');
@@ -363,9 +500,7 @@ window.addEventListener('load', () => {
             if (audioCtx && audioCtx.state === 'suspended') {
                 audioCtx.resume();
             }
-        } catch (e) {
-            // Ignore audio init errors in restricted environments
-        }
+        } catch (e) {}
     }
 
     function playSound(type) {
@@ -413,18 +548,502 @@ window.addEventListener('load', () => {
                 gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
                 osc.start(now); osc.stop(now + 0.5);
             }
-        } catch (e) {
-            // Safely ignore transient audio glitches
-        }
+        } catch (e) {}
     }
 
-    // Initialize Google Play Games Bridge if running inside Android WebView
     if (window.AndroidPlayBridge && typeof window.AndroidPlayBridge.initGame === 'function') {
         window.AndroidPlayBridge.initGame();
     }
 
     // ==========================================
-    // 5. SETTINGS & CONTROL EVENT LISTENERS
+    // 5. SECURITY, DATA SYNC & FACEBOOK SDK
+    // ==========================================
+    function showToast(message) {
+        toastBanner.textContent = String(message);
+        toastBanner.classList.remove('hidden');
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+            toastBanner.classList.add('hidden');
+        }, 3000);
+    }
+
+    function clampNum(val, min, max, fallback) {
+        const n = Number(val);
+        if (!Number.isFinite(n)) return fallback;
+        return Math.max(min, Math.min(max, n));
+    }
+
+    // Strict schema sanitization to prevent tampered cloud/sync payloads
+    function sanitizeSavePayload(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+
+        const cleanHigh = Math.floor(clampNum(raw.highscore, 0, 10000000, 0));
+        const cleanLevel = Math.floor(clampNum(raw.highestLevel, 1, 10000, 1));
+
+        const cleanCheckpoints = { 1: { score: 0 } };
+        if (raw.checkpoints && typeof raw.checkpoints === 'object') {
+            Object.keys(raw.checkpoints).slice(0, 50).forEach((k) => {
+                const lvl = parseInt(k, 10);
+                if (lvl >= 1 && lvl <= 10000 && raw.checkpoints[k]) {
+                    cleanCheckpoints[lvl] = {
+                        score: Math.floor(clampNum(raw.checkpoints[k].score, 0, 10000000, 0))
+                    };
+                }
+            });
+        }
+
+        const cleanRecords = [];
+        if (Array.isArray(raw.pastRecords)) {
+            raw.pastRecords.slice(0, 10).forEach((r) => {
+                if (r && typeof r === 'object') {
+                    cleanRecords.push({
+                        score: Math.floor(clampNum(r.score, 0, 10000000, 0)),
+                        level: Math.floor(clampNum(r.level, 1, 10000, 1)),
+                        date: String(r.date || '').replace(/[^a-zA-Z0-9,\s-]/g, '').slice(0, 20) || 'Recent'
+                    });
+                }
+            });
+        }
+
+        const allowedControls = ['drag', 'swipe', 'buttons'];
+        const s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+        const cleanSettings = {
+            GRAVITY: clampNum(s.GRAVITY, 0.05, 0.50, GRAVITY),
+            JUMP_POWER: clampNum(s.JUMP_POWER, -18, -4, JUMP_POWER),
+            PLAYER_SPEED: clampNum(s.PLAYER_SPEED, 2, 14, PLAYER_SPEED),
+            MAX_FALL_SPEED: clampNum(s.MAX_FALL_SPEED, 3, 20, MAX_FALL_SPEED),
+            controlScheme: allowedControls.includes(s.controlScheme) ? s.controlScheme : controlScheme
+        };
+
+        return {
+            highscore: cleanHigh,
+            highestLevel: cleanLevel,
+            checkpoints: cleanCheckpoints,
+            pastRecords: cleanRecords,
+            settings: cleanSettings,
+            updatedAt: Date.now()
+        };
+    }
+
+    function copyTextFallback(text) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        let copied = false;
+        try {
+            copied = document.execCommand('copy');
+        } catch (err) {
+            copied = false;
+        }
+        document.body.removeChild(textarea);
+        return copied;
+    }
+
+    function getOrCreateLocalDeviceId() {
+        let id = localStorage.getItem('jumpingDogDeviceId');
+        if (!id || !/^[a-zA-Z0-9_-]{8,40}$/.test(id)) {
+            const randBytes = new Uint8Array(12);
+            if (window.crypto && window.crypto.getRandomValues) {
+                window.crypto.getRandomValues(randBytes);
+                id = 'dev_' + Array.from(randBytes, b => b.toString(16).padStart(2, '0')).join('');
+            } else {
+                id = 'dev_' + Math.random().toString(36).slice(2, 14);
+            }
+            localStorage.setItem('jumpingDogDeviceId', id);
+        }
+        return id;
+    }
+
+    function getSafeSyncKey() {
+        const rawKey = playerProfile.id || getOrCreateLocalDeviceId();
+        return String(rawKey).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+    }
+
+    function buildSavePayload() {
+        return {
+            highscore: Math.floor(highscore),
+            highestLevel: Math.floor(highestLevel),
+            checkpoints,
+            pastRecords,
+            settings: {
+                GRAVITY,
+                JUMP_POWER,
+                PLAYER_SPEED,
+                MAX_FALL_SPEED,
+                controlScheme
+            },
+            updatedAt: Date.now()
+        };
+    }
+
+    function applySavePayload(rawData, mergeHigher = true) {
+        const data = sanitizeSavePayload(rawData);
+        if (!data) return;
+
+        highscore = mergeHigher ? Math.max(highscore, data.highscore) : data.highscore;
+        highestLevel = mergeHigher ? Math.max(highestLevel, data.highestLevel) : data.highestLevel;
+        checkpoints = mergeHigher ? { ...checkpoints, ...data.checkpoints } : { ...data.checkpoints };
+
+        const combined = mergeHigher ? [...pastRecords, ...data.pastRecords] : [...data.pastRecords];
+        const seen = new Set();
+        pastRecords = combined
+            .filter(r => {
+                const key = `${r.score}_${r.level}_${r.date}`;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            })
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 5);
+
+        GRAVITY = data.settings.GRAVITY;
+        sliderGravity.value = GRAVITY;
+        valGravity.textContent = GRAVITY.toFixed(2);
+
+        JUMP_POWER = data.settings.JUMP_POWER;
+        SUPER_JUMP_POWER = JUMP_POWER * 1.5;
+        MEGA_JUMP_POWER = JUMP_POWER * 2.2;
+        sliderJump.value = JUMP_POWER;
+        valJump.textContent = JUMP_POWER.toFixed(1);
+
+        PLAYER_SPEED = data.settings.PLAYER_SPEED;
+        sliderSpeed.value = PLAYER_SPEED;
+        valSpeed.textContent = PLAYER_SPEED.toFixed(1);
+
+        MAX_FALL_SPEED = data.settings.MAX_FALL_SPEED;
+        sliderFall.value = MAX_FALL_SPEED;
+        valFall.textContent = MAX_FALL_SPEED.toFixed(1);
+
+        applyControlScheme(data.settings.controlScheme);
+        updateRecordsUI();
+    }
+
+    function saveLocalProgress() {
+        try {
+            const payload = buildSavePayload();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            localStorage.setItem('jumpingDogHighscore', String(highscore));
+            topBestBadge.textContent = String(highscore);
+        } catch (err) {
+            console.warn('Local save failed:', err);
+        }
+    }
+
+    function loadLocalProgress() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                applySavePayload(JSON.parse(raw), false);
+            } else {
+                topBestBadge.textContent = String(highscore);
+            }
+        } catch (err) {
+            console.warn('Local load failed:', err);
+        }
+    }
+
+    async function syncDataToCloud(silent = false) {
+        saveLocalProgress();
+        const payload = buildSavePayload();
+        const syncKey = getSafeSyncKey();
+
+        if (window.AndroidPlayBridge && typeof window.AndroidPlayBridge.saveCloudData === 'function') {
+            try {
+                window.AndroidPlayBridge.saveCloudData(JSON.stringify(payload));
+            } catch (e) {}
+        }
+
+        if (APP_CONFIG.CLOUD_SYNC_ENDPOINT && APP_CONFIG.CLOUD_SYNC_ENDPOINT.startsWith('https://')) {
+            try {
+                const baseUrl = APP_CONFIG.CLOUD_SYNC_ENDPOINT.replace(/\/$/, '');
+                const url = `${baseUrl}/players/${encodeURIComponent(syncKey)}.json`;
+                const res = await fetch(url, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                syncStatusLabel.textContent = 'Cloud synced just now';
+                modalSyncBadge.textContent = 'Cloud Synced';
+                if (!silent) showToast('☁️ Progress synced to Firebase!');
+                return;
+            } catch (err) {
+                console.warn('Firebase sync failed:', err);
+                syncStatusLabel.textContent = 'Saved locally (Check DB rules)';
+                modalSyncBadge.textContent = 'Local Fallback';
+                if (!silent) showToast('Firebase sync blocked — check DB rules.');
+                return;
+            }
+        }
+    }
+
+    async function loadDataFromCloud(silent = false) {
+        if (!APP_CONFIG.CLOUD_SYNC_ENDPOINT || !APP_CONFIG.CLOUD_SYNC_ENDPOINT.startsWith('https://')) return;
+        const syncKey = getSafeSyncKey();
+        try {
+            const baseUrl = APP_CONFIG.CLOUD_SYNC_ENDPOINT.replace(/\/$/, '');
+            const url = `${baseUrl}/players/${encodeURIComponent(syncKey)}.json`;
+            const res = await fetch(url);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const cloudData = await res.json();
+            if (cloudData) {
+                applySavePayload(cloudData, true);
+                saveLocalProgress();
+                syncStatusLabel.textContent = 'Restored from Firebase';
+                modalSyncBadge.textContent = 'Cloud Synced';
+                if (!silent) showToast('☁️ Cloud progress restored!');
+            }
+        } catch (err) {
+            console.warn('Cloud load failed:', err);
+        }
+    }
+
+    async function deleteAllUserData() {
+        if (!deleteConfirmArmed) {
+            deleteConfirmArmed = true;
+            deleteDataBtn.textContent = '⚠️ Tap again to permanently delete';
+            setTimeout(() => {
+                deleteConfirmArmed = false;
+                deleteDataBtn.textContent = '🗑️ Delete All My Local & Cloud Data';
+            }, 4000);
+            return;
+        }
+
+        deleteConfirmArmed = false;
+        deleteDataBtn.textContent = '🗑️ Delete All My Local & Cloud Data';
+        const syncKey = getSafeSyncKey();
+
+        // 1. Delete from Firebase Realtime Database
+        if (APP_CONFIG.CLOUD_SYNC_ENDPOINT && APP_CONFIG.CLOUD_SYNC_ENDPOINT.startsWith('https://')) {
+            try {
+                const baseUrl = APP_CONFIG.CLOUD_SYNC_ENDPOINT.replace(/\/$/, '');
+                await fetch(`${baseUrl}/players/${encodeURIComponent(syncKey)}.json`, { method: 'DELETE' });
+            } catch (err) {
+                console.warn('Cloud delete failed:', err);
+            }
+        }
+
+        // 2. Log out of Facebook if connected
+        if (fbSdkReady && window.FB && playerProfile.provider === 'facebook') {
+            try {
+                window.FB.logout(() => {});
+            } catch (e) {}
+        }
+
+        // 3. Clear local storage & reset state
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem('jumpingDogHighscore');
+        localStorage.removeItem('jumpingDogDeviceId');
+
+        highscore = 0;
+        highestLevel = 1;
+        pastRecords = [];
+        checkpoints = { 1: { score: 0 } };
+        playerProfile = { id: null, name: 'Guest Player', avatarUrl: null, provider: 'local' };
+
+        updateProfileUI();
+        updateRecordsUI();
+        syncStatusLabel.textContent = 'All data deleted';
+        modalSyncBadge.textContent = 'Cleared';
+        policyScreen.classList.add('hidden');
+        isPaused = false;
+        showToast('🗑️ All local & cloud data deleted.');
+    }
+
+    function recordRun(runScore, runLevel) {
+        const cleanScore = Math.floor(runScore);
+        if (cleanScore <= 0) return;
+
+        const nowStr = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        pastRecords.push({ score: cleanScore, level: runLevel, date: nowStr });
+        pastRecords.sort((a, b) => b.score - a.score);
+        pastRecords = pastRecords.slice(0, 5);
+
+        if (cleanScore > highscore) highscore = cleanScore;
+        if (runLevel > highestLevel) highestLevel = runLevel;
+
+        updateRecordsUI();
+        syncDataToCloud(true);
+    }
+
+    // XSS-safe DOM rendering for records list
+    function updateRecordsUI() {
+        topBestBadge.textContent = String(highscore);
+        modalAllTimeBest.textContent = String(highscore);
+        modalBestLevel.textContent = String(highestLevel);
+
+        recordsList.replaceChildren();
+
+        if (!pastRecords.length) {
+            const emptyMsg = document.createElement('p');
+            emptyMsg.className = 'text-xs text-gray-500 text-center py-4';
+            emptyMsg.textContent = 'No runs recorded yet. Jump in!';
+            recordsList.appendChild(emptyMsg);
+            return;
+        }
+
+        const medals = ['🥇', '🥈', '🥉', '4.', '5.'];
+        pastRecords.forEach((rec, idx) => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between bg-amber-50/80 border border-amber-200/80 rounded-xl px-3 py-2 text-xs';
+
+            const left = document.createElement('div');
+            left.className = 'flex items-center gap-2';
+
+            const medalSpan = document.createElement('span');
+            medalSpan.className = 'font-bold text-sm';
+            medalSpan.textContent = medals[idx] || (idx + 1) + '.';
+
+            const infoDiv = document.createElement('div');
+            const scoreP = document.createElement('p');
+            scoreP.className = 'font-bold text-gray-800';
+            scoreP.textContent = `${rec.score} pts`;
+
+            const levelP = document.createElement('p');
+            levelP.className = 'text-[10px] text-gray-500';
+            levelP.textContent = `Level ${rec.level}`;
+
+            infoDiv.appendChild(scoreP);
+            infoDiv.appendChild(levelP);
+            left.appendChild(medalSpan);
+            left.appendChild(infoDiv);
+
+            const dateSpan = document.createElement('span');
+            dateSpan.className = 'text-[10px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full';
+            dateSpan.textContent = rec.date;
+
+            row.appendChild(left);
+            row.appendChild(dateSpan);
+            recordsList.appendChild(row);
+        });
+    }
+
+    // XSS-safe profile avatar & name rendering
+    function updateProfileUI() {
+        playerNameLabel.textContent = playerProfile.name;
+        fbAvatar.replaceChildren();
+
+        if (playerProfile.avatarUrl && playerProfile.avatarUrl.startsWith('https://')) {
+            const img = document.createElement('img');
+            img.src = playerProfile.avatarUrl;
+            img.alt = 'Profile';
+            img.referrerPolicy = 'no-referrer';
+            img.className = 'w-full h-full object-cover';
+            img.onerror = () => {
+                fbAvatar.replaceChildren();
+                fbAvatar.textContent = '🐶';
+            };
+            fbAvatar.appendChild(img);
+        } else {
+            fbAvatar.textContent = '🐶';
+        }
+
+        if (playerProfile.provider === 'facebook') {
+            fbLoginBtn.textContent = 'Logout';
+            fbLoginBtn.classList.remove('bg-[#1877F2]', 'hover:bg-[#166fe5]');
+            fbLoginBtn.classList.add('bg-slate-600', 'hover:bg-slate-700');
+        } else {
+            fbLoginBtn.textContent = 'f Login';
+            fbLoginBtn.classList.remove('bg-slate-600', 'hover:bg-slate-700');
+            fbLoginBtn.classList.add('bg-[#1877F2]', 'hover:bg-[#166fe5]');
+        }
+    }
+
+    function initFacebookSDK() {
+        if (!APP_CONFIG.FACEBOOK_APP_ID || APP_CONFIG.FACEBOOK_APP_ID === 'YOUR_FACEBOOK_APP_ID') return;
+        // Facebook Login requires HTTPS (or localhost)
+        if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') return;
+
+        window.fbAsyncInit = function() {
+            window.FB.init({
+                appId: APP_CONFIG.FACEBOOK_APP_ID,
+                cookie: true,
+                xfbml: false,
+                version: 'v21.0'
+            });
+            fbSdkReady = true;
+            window.FB.getLoginStatus((response) => {
+                if (response && response.status === 'connected') {
+                    fetchFacebookProfile();
+                }
+            });
+        };
+        const script = document.createElement('script');
+        script.src = 'https://connect.facebook.net/en_US/sdk.js';
+        script.async = true;
+        script.defer = true;
+        script.crossOrigin = 'anonymous';
+        document.body.appendChild(script);
+    }
+
+    function fetchFacebookProfile() {
+        if (!window.FB) return;
+        window.FB.api('/me', { fields: 'id,name,picture.type(small)' }, (profile) => {
+            if (profile && !profile.error) {
+                playerProfile = {
+                    id: 'fb_' + String(profile.id).replace(/[^0-9]/g, ''),
+                    name: String(profile.name || 'Facebook Player').slice(0, 40),
+                    avatarUrl: profile.picture && profile.picture.data ? profile.picture.data.url : null,
+                    provider: 'facebook'
+                };
+                updateProfileUI();
+                showToast(`Welcome, ${playerProfile.name}!`);
+                loadDataFromCloud(false);
+            }
+        });
+    }
+
+    function handleFacebookLoginToggle() {
+        if (playerProfile.provider === 'facebook') {
+            if (fbSdkReady && window.FB) {
+                window.FB.logout(() => {});
+            }
+            playerProfile = { id: null, name: 'Guest Player', avatarUrl: null, provider: 'local' };
+            updateProfileUI();
+            showToast('Logged out of Facebook.');
+            return;
+        }
+
+        if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') {
+            showToast('Host on HTTPS to enable Facebook Login.');
+            return;
+        }
+
+        if (fbSdkReady && window.FB) {
+            window.FB.login((response) => {
+                if (response && response.authResponse) {
+                    fetchFacebookProfile();
+                } else {
+                    showToast('Facebook login cancelled.');
+                }
+            }, { scope: 'public_profile' });
+        } else {
+            showToast('Facebook SDK loading... please try again.');
+        }
+    }
+
+    function handleFacebookShare() {
+        const shareText = `I scored ${Math.floor(score || highscore)} points (Level ${currentLevel}) in Jumping Dog! 🐶🚀`;
+        if (fbSdkReady && window.FB) {
+            window.FB.ui({
+                method: 'share',
+                href: APP_CONFIG.GAME_SHARE_URL,
+                quote: shareText
+            });
+        } else {
+            copyTextFallback(shareText);
+            const shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(APP_CONFIG.GAME_SHARE_URL)}&quote=${encodeURIComponent(shareText)}`;
+            window.open(shareUrl, '_blank', 'noopener,noreferrer');
+            showToast('Score copied & Facebook Share opened!');
+        }
+    }
+
+    // ==========================================
+    // 6. SETTINGS & CONTROL EVENT LISTENERS
     // ==========================================
     function applyControlScheme(scheme) {
         controlScheme = scheme;
@@ -449,7 +1068,7 @@ window.addEventListener('load', () => {
 
     muteBtn.addEventListener('click', () => {
         isMuted = !isMuted;
-        muteBtn.innerText = isMuted ? '🔇' : '🔊';
+        muteBtn.textContent = isMuted ? '🔇' : '🔊';
         if (!isMuted && audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
     });
 
@@ -461,28 +1080,88 @@ window.addEventListener('load', () => {
     closeOptionsBtn.addEventListener('click', () => {
         optionsScreen.classList.add('hidden');
         isPaused = false;
+        saveLocalProgress();
     });
+
+    function openRecordsModal() {
+        isPaused = true;
+        updateRecordsUI();
+        recordsScreen.classList.remove('hidden');
+    }
+
+    recordsBtn.addEventListener('click', openRecordsModal);
+    gameoverRecordsBtn.addEventListener('click', openRecordsModal);
+    closeRecordsBtn.addEventListener('click', () => {
+        recordsScreen.classList.add('hidden');
+        isPaused = false;
+    });
+
+    function openPolicyModal() {
+        isPaused = true;
+        optionsScreen.classList.add('hidden');
+        policyScreen.classList.remove('hidden');
+    }
+
+    startPolicyBtn.addEventListener('click', openPolicyModal);
+    optionsPolicyBtn.addEventListener('click', openPolicyModal);
+    closePolicyBtn.addEventListener('click', () => {
+        policyScreen.classList.add('hidden');
+        isPaused = false;
+    });
+    deleteDataBtn.addEventListener('click', deleteAllUserData);
+
+    syncNowBtn.addEventListener('click', () => syncDataToCloud(false));
+
+    copySyncCodeBtn.addEventListener('click', () => {
+        try {
+            const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(buildSavePayload()))));
+            const ok = copyTextFallback(encoded);
+            showToast(ok ? 'Sync backup code copied!' : 'Could not copy code.');
+        } catch (err) {
+            showToast('Failed to generate backup code.');
+        }
+    });
+
+    importSyncBtn.addEventListener('click', () => {
+        const code = importSyncInput.value.trim();
+        if (!code || code.length > 4096) {
+            showToast('Paste a valid sync code first.');
+            return;
+        }
+        try {
+            const decoded = JSON.parse(decodeURIComponent(escape(atob(code))));
+            applySavePayload(decoded, true);
+            saveLocalProgress();
+            importSyncInput.value = '';
+            showToast('✅ Progress restored from sync code!');
+        } catch (err) {
+            showToast('Invalid sync code.');
+        }
+    });
+
+    fbLoginBtn.addEventListener('click', handleFacebookLoginToggle);
+    fbShareBtn.addEventListener('click', handleFacebookShare);
 
     sliderGravity.addEventListener('input', (e) => {
         GRAVITY = parseFloat(e.target.value);
-        valGravity.innerText = GRAVITY.toFixed(2);
+        valGravity.textContent = GRAVITY.toFixed(2);
     });
 
     sliderJump.addEventListener('input', (e) => {
         JUMP_POWER = parseFloat(e.target.value);
         SUPER_JUMP_POWER = JUMP_POWER * 1.5;
         MEGA_JUMP_POWER = JUMP_POWER * 2.2;
-        valJump.innerText = JUMP_POWER.toFixed(1);
+        valJump.textContent = JUMP_POWER.toFixed(1);
     });
 
     sliderSpeed.addEventListener('input', (e) => {
         PLAYER_SPEED = parseFloat(e.target.value);
-        valSpeed.innerText = PLAYER_SPEED.toFixed(1);
+        valSpeed.textContent = PLAYER_SPEED.toFixed(1);
     });
 
     sliderFall.addEventListener('input', (e) => {
         MAX_FALL_SPEED = parseFloat(e.target.value);
-        valFall.innerText = MAX_FALL_SPEED.toFixed(1);
+        valFall.textContent = MAX_FALL_SPEED.toFixed(1);
     });
 
     // Keyboard & Pointer/Touch Input State
@@ -523,7 +1202,7 @@ window.addEventListener('load', () => {
             const diff = cx - touchStartX;
             if (diff > 18) {
                 swipeDir = 1;
-                touchStartX = cx - 18; // Allow quick direction reversal
+                touchStartX = cx - 18;
             } else if (diff < -18) {
                 swipeDir = -1;
                 touchStartX = cx + 18;
@@ -558,7 +1237,6 @@ window.addEventListener('load', () => {
     window.addEventListener('touchend', handlePointerEnd);
     window.addEventListener('touchcancel', handlePointerEnd);
 
-    // On-screen Arrow Buttons
     const pressLeft = (e) => { e.preventDefault(); keys.ArrowLeft = true; };
     const releaseLeft = (e) => { e.preventDefault(); keys.ArrowLeft = false; };
     const pressRight = (e) => { e.preventDefault(); keys.ArrowRight = true; };
@@ -583,7 +1261,7 @@ window.addEventListener('load', () => {
     retryLevelBtn.addEventListener('click', () => startGame(currentLevel));
 
     // ==========================================
-    // 6. WORLD & ENTITY CREATION
+    // 7. WORLD & ENTITY CREATION
     // ==========================================
     function initClouds() {
         if (usePixi) {
@@ -647,8 +1325,8 @@ window.addEventListener('load', () => {
         const newLevel = Math.floor(totalTilesGenerated / 50) + 1;
         if (newLevel > currentLevel) {
             currentLevel = newLevel;
-            checkpoints[currentLevel] = { score: score };
-            hudLevel.innerText = currentLevel;
+            checkpoints[currentLevel] = { score: Math.floor(score) };
+            hudLevel.textContent = String(currentLevel);
         }
 
         const typeRand = Math.random();
@@ -676,7 +1354,6 @@ window.addEventListener('load', () => {
         }
         platforms = [];
 
-        // Safe starting platform directly under the dog
         let baseSprite = null;
         if (usePixi) {
             baseSprite = buildPixiPlatform('normal', PLATFORM_WIDTH, PLATFORM_HEIGHT);
@@ -722,7 +1399,7 @@ window.addEventListener('load', () => {
     }
 
     // ==========================================
-    // 7. GAME LIFECYCLE
+    // 8. GAME LIFECYCLE
     // ==========================================
     function startGame(level = 1) {
         initAudio();
@@ -732,9 +1409,10 @@ window.addEventListener('load', () => {
         startScreen.classList.add('hidden');
         gameOverScreen.classList.add('hidden');
         optionsScreen.classList.add('hidden');
+        policyScreen.classList.add('hidden');
+        recordsScreen.classList.add('hidden');
         hud.classList.remove('hidden');
 
-        // Sync selected mobile controls
         const selectedRadio = document.querySelector('input[name="control-type"]:checked');
         if (selectedRadio) {
             applyControlScheme(selectedRadio.value);
@@ -746,8 +1424,8 @@ window.addEventListener('load', () => {
         score = checkpoints[level] ? checkpoints[level].score : 0;
         totalTilesGenerated = (level - 1) * 50;
 
-        hudScore.innerText = Math.floor(score);
-        hudLevel.innerText = currentLevel;
+        hudScore.textContent = String(Math.floor(score));
+        hudLevel.textContent = String(currentLevel);
 
         player = {
             x: CANVAS_WIDTH / 2 - 16,
@@ -778,27 +1456,25 @@ window.addEventListener('load', () => {
         mobileControls.classList.add('hidden');
         gameOverScreen.classList.remove('hidden');
 
-        if (score > highscore) {
-            highscore = Math.floor(score);
-            localStorage.setItem('jumpingDogHighscore', String(highscore));
+        recordRun(score, currentLevel);
+
+        if (score >= highscore) {
             if (window.AndroidPlayBridge && typeof window.AndroidPlayBridge.saveHighscore === 'function') {
                 window.AndroidPlayBridge.saveHighscore(highscore, currentLevel);
             }
         }
 
-        finalScore.innerText = Math.floor(score);
-        bestScore.innerText = highscore;
-        retryLevelNum.innerText = currentLevel;
+        finalScore.textContent = String(Math.floor(score));
+        bestScore.textContent = String(highscore);
+        retryLevelNum.textContent = String(currentLevel);
     }
 
     // ==========================================
-    // 8. UPDATE & RENDER LOOP (60FPS NORMALIZED)
+    // 9. UPDATE & RENDER LOOP (60FPS NORMALIZED)
     // ==========================================
     function updateGame(rawDelta) {
-        // Clamp delta so tab-switching or lag spikes never cause tunneling
         const dt = Math.min(rawDelta, 2.5);
 
-        // Always drift clouds gently on start/game screens
         clouds.forEach(c => {
             c.x -= c.speed * dt;
             if (c.x + c.width < 0) {
@@ -809,7 +1485,6 @@ window.addEventListener('load', () => {
 
         if (state !== 'PLAYING' || isPaused) return;
 
-        // Horizontal Movement
         if (keys.ArrowLeft) {
             player.vx = -PLAYER_SPEED;
             player.facingRight = false;
@@ -833,16 +1508,13 @@ window.addEventListener('load', () => {
 
         player.x += player.vx * dt;
 
-        // Horizontal Screen Wrap
         if (player.x > CANVAS_WIDTH) player.x = -player.width;
         else if (player.x + player.width < 0) player.x = CANVAS_WIDTH;
 
-        // Vertical Physics
         player.vy += GRAVITY * dt;
         if (player.vy > MAX_FALL_SPEED) player.vy = MAX_FALL_SPEED;
         player.y += player.vy * dt;
 
-        // Update Moving Platforms
         platforms.forEach(p => {
             if (p.type === 'moving') {
                 p.x += p.vx * dt;
@@ -851,7 +1523,6 @@ window.addEventListener('load', () => {
             }
         });
 
-        // Platform Landing Collisions (only when falling)
         if (player.vy > 0) {
             for (let i = 0; i < platforms.length; i++) {
                 const p = platforms[i];
@@ -889,20 +1560,18 @@ window.addEventListener('load', () => {
             }
         }
 
-        // Camera Scroll & Score Progression
         const scrollThreshold = CANVAS_HEIGHT * 0.48;
         if (player.y < scrollThreshold) {
             const diff = scrollThreshold - player.y;
             player.y = scrollThreshold;
             score += diff * 0.1;
-            hudScore.innerText = Math.floor(score);
+            hudScore.textContent = String(Math.floor(score));
 
             platforms.forEach(p => { p.y += diff; });
             clouds.forEach(c => { c.y += diff * 0.45; });
             particles.forEach(pt => { pt.y += diff; });
         }
 
-        // Clean up off-screen or broken platforms
         for (let i = platforms.length - 1; i >= 0; i--) {
             const p = platforms[i];
             if (p.y > CANVAS_HEIGHT + 20 || p.broken) {
@@ -911,7 +1580,6 @@ window.addEventListener('load', () => {
             }
         }
 
-        // Generate new platforms above the camera
         let highestPlatform = platforms.reduce((min, p) => (p.y < min ? p.y : min), CANVAS_HEIGHT);
         while (highestPlatform > -60) {
             const newY = highestPlatform - (35 + Math.random() * (25 + Math.min(currentLevel * 2, 20)));
@@ -919,7 +1587,6 @@ window.addEventListener('load', () => {
             highestPlatform = newY;
         }
 
-        // Update Particles
         for (let i = particles.length - 1; i >= 0; i--) {
             const pt = particles[i];
             pt.x += pt.vx * dt;
@@ -931,7 +1598,6 @@ window.addEventListener('load', () => {
             }
         }
 
-        // Check Fall / Game Over
         if (player.y > CANVAS_HEIGHT + 10) {
             gameOver();
         }
@@ -961,12 +1627,10 @@ window.addEventListener('load', () => {
     function drawCanvas2D() {
         ctx2d.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-        // Clouds
         clouds.forEach(c => {
             ctx2d.drawImage(preRenderCloud, c.x, c.y, c.width, c.height);
         });
 
-        // Platforms
         platforms.forEach(p => {
             if (p.broken) return;
             if (p.type === 'normal') {
@@ -1010,7 +1674,6 @@ window.addEventListener('load', () => {
             }
         });
 
-        // Particles
         particles.forEach(pt => {
             ctx2d.globalAlpha = Math.max(0, pt.life);
             ctx2d.fillStyle = pt.colorCss;
@@ -1018,7 +1681,6 @@ window.addEventListener('load', () => {
         });
         ctx2d.globalAlpha = 1;
 
-        // Player
         if (state === 'PLAYING') {
             ctx2d.save();
             ctx2d.translate(player.x + player.width / 2, player.y + player.height / 2);
@@ -1030,7 +1692,11 @@ window.addEventListener('load', () => {
         }
     }
 
-    // Start Initial Clouds & Main Loop
+    // Boot Sequence
+    loadLocalProgress();
+    updateProfileUI();
+    initFacebookSDK();
+    loadDataFromCloud(true);
     initClouds();
 
     if (usePixi) {
